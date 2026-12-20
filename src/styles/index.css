@@ -18,10 +18,17 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  body {
+  html,
+  body,
+  #root {
+    height: 100%;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
     background-color: #ffffff;
     color: #111827;
   }
@@ -30,24 +37,6 @@
     background-color: #111315;
     color: #ffffff;
   }
-}
-
-/* MapLibre clean override: keep attribution minimal and unobtrusive */
-.maplibregl-ctrl-attrib {
-  background: rgba(255, 255, 255, 0.78) !important;
-  color: #6b7280 !important;
-  font-size: 10px !important;
-  border-radius: 9999px !important;
-  margin: 0 0 8px 8px !important;
-}
-
-html.dark .maplibregl-ctrl-attrib {
-  background: rgba(17, 19, 21, 0.72) !important;
-  color: #9ca3af !important;
-}
-
-.maplibregl-ctrl-attrib a {
-  color: inherit !important;
 }
 
 .maplibregl-canvas:focus {

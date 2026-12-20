@@ -15,7 +15,7 @@ import type {
 export const DEFAULT_VIEWPORT: MapViewportState = {
   lng: 77.605,
   lat: 12.965,
-  zoom: 12.2,
+  zoom: 10.8,
 };
 
 export const WORLD_VIEWPORT: MapViewportState = {

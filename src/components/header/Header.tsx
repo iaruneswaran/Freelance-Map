@@ -1,16 +1,13 @@
 import { SearchBar } from '@/components/header/SearchBar';
-import { CitySelector } from '@/components/header/CitySelector';
 import { ThemeToggle } from '@/components/header/ThemeToggle';
 import { AccountMenu } from '@/components/header/AccountMenu';
-import type { City, Freelancer } from '@/types/domain';
+import type { Freelancer } from '@/types/domain';
 
 interface HeaderProps {
-  cities: City[];
   allFreelancers: Freelancer[];
   filteredFreelancers: Freelancer[];
   ownFreelancer?: Freelancer;
   onLogoClick: () => void;
-  onSelectCity: (city: City | null) => void;
   onJumpToMatch: (freelancer: Freelancer) => void;
   onOpenAuth: () => void;
   onOpenEditor: (freelancerId?: string) => void;
@@ -19,12 +16,10 @@ interface HeaderProps {
 }
 
 export function Header({
-  cities,
   allFreelancers,
   filteredFreelancers,
   ownFreelancer,
   onLogoClick,
-  onSelectCity,
   onJumpToMatch,
   onOpenAuth,
   onOpenEditor,
@@ -32,13 +27,13 @@ export function Header({
   onSignOut,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 h-[72px] w-full border-b border-brand-border bg-white px-3 sm:px-6 lg:px-8 dark:border-brand-border-dark dark:bg-brand-dark-bg">
+    <header className="pointer-events-none absolute left-0 right-0 top-0 z-30 h-[72px] w-full bg-transparent px-3 sm:px-6 lg:px-8">
       <div className="mx-auto flex h-full w-full items-center justify-between gap-2 sm:gap-4 lg:gap-6">
         {/* 1. Logo */}
         <button
           type="button"
           onClick={onLogoClick}
-          className="flex shrink-0 items-center gap-2.5 rounded-lg py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+          className="pointer-events-auto flex shrink-0 items-center gap-2.5 rounded-lg py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
           aria-label="Pinwork Home"
         >
           <span
@@ -59,9 +54,8 @@ export function Header({
           onJumpToMatch={onJumpToMatch}
         />
 
-        {/* 3, 4, 5. City Selector, Theme Toggle, Login */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <CitySelector cities={cities} onSelectCity={onSelectCity} />
+        {/* 3, 4. Theme Toggle, Login */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2 sm:gap-3">
           <ThemeToggle />
           <AccountMenu
             ownFreelancer={ownFreelancer}

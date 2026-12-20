@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Crosshair, X } from 'lucide-react';
-import { CITIES, getCityById } from '@/data/cities';
+import { getActiveCities, getCityById } from '@/data/cities';
 import { useSaveProfileMutation } from '@/hooks/useFreelancers';
 import { useAppStore } from '@/store/useAppStore';
 import type { AvailabilityStatus, Freelancer, WorkMode } from '@/types/domain';
@@ -86,9 +86,11 @@ export function ProfileEditorDrawer({
 
   const saveMutation = useSaveProfileMutation();
 
+  const activeCities = getActiveCities();
+  const defaultCity = activeCities[0];
   const initialCityId =
-    existingProfile?.cityId ?? selectedCityId ?? CITIES[0].id;
-  const initialCity = getCityById(initialCityId) ?? CITIES[0];
+    existingProfile?.cityId ?? selectedCityId ?? defaultCity.id;
+  const initialCity = getCityById(initialCityId) ?? defaultCity;
 
   const {
     register,
@@ -158,7 +160,7 @@ export function ProfileEditorDrawer({
   };
 
   const onSubmit = async (values: EditorFormValues) => {
-    const city = getCityById(values.cityId) ?? CITIES[0];
+    const city = getCityById(values.cityId) ?? defaultCity;
     const coords = draftCoordinates ?? city.center;
 
     const saved = await saveMutation.mutateAsync({
@@ -203,7 +205,7 @@ export function ProfileEditorDrawer({
     onSaved(saved);
   };
 
-  const activeCoords = draftCoordinates ?? getCityById(watchedCityId)?.center ?? CITIES[0].center;
+  const activeCoords = draftCoordinates ?? getCityById(watchedCityId)?.center ?? defaultCity.center;
 
   return (
     <div className="flex h-full flex-col">
@@ -243,7 +245,7 @@ export function ProfileEditorDrawer({
                     onChange={(e) => handleCityChange(e.target.value)}
                     className="h-9 w-full rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-primary focus:border-brand-accent focus:outline-none dark:border-brand-border-dark dark:bg-brand-dark-bg dark:text-white"
                   >
-                    {CITIES.map((city) => (
+                    {activeCities.map((city) => (
                       <option key={city.id} value={city.id}>
                         {city.name}, {city.country}
                       </option>

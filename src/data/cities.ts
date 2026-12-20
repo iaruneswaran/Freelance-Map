@@ -11,6 +11,9 @@ export const COUNTRIES: Country[] = [
   { code: 'SG', name: 'Singapore' },
 ];
 
+// Cities currently enabled on the map. Add more city IDs here as you expand.
+export const ACTIVE_CITY_IDS = ['bengaluru'] as const;
+
 export const CITIES: City[] = [
   {
     id: 'bengaluru',
@@ -19,7 +22,13 @@ export const CITIES: City[] = [
     country: 'India',
     countryCode: 'IN',
     center: { lng: 77.605, lat: 12.965 },
-    defaultZoom: 12.2,
+    defaultZoom: 10.8,
+    minZoom: 10.8,
+    maxZoom: 17.8,
+    bounds: [
+      [77.26, 12.68],
+      [77.98, 13.28],
+    ],
     timezone: 'Asia/Kolkata',
   },
   {
@@ -113,6 +122,19 @@ export const CITIES: City[] = [
     timezone: 'America/Chicago',
   },
 ];
+
+export function isCityActive(cityId: string | null | undefined): boolean {
+  if (!cityId) return false;
+  return (ACTIVE_CITY_IDS as readonly string[]).includes(cityId);
+}
+
+export function getActiveCities(): City[] {
+  return CITIES.filter((c) => isCityActive(c.id));
+}
+
+export function getPrimaryCity(): City {
+  return getCityById(ACTIVE_CITY_IDS[0]) ?? CITIES[0];
+}
 
 export function getCityById(cityId: string | null): City | undefined {
   if (!cityId) return undefined;

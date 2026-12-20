@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { MapPin } from 'lucide-react';
+import { MapPin, Minus, Plus } from 'lucide-react';
+import { getPrimaryCity } from '@/data/cities';
 import { createCustomMapStyle } from '@/map/mapStyles';
 import {
   isClusterFeature,
@@ -20,6 +21,9 @@ interface CommunityMapProps {
   isLoading: boolean;
   onOpenProfile: (freelancer: Freelancer) => void;
 }
+
+const ZOOM_STEPS = 7;
+const WHEEL_STEP_COOLDOWN_MS = 220;
 
 interface MarkerRecord {
   key: string;
@@ -39,10 +43,21 @@ export function CommunityMap({
   const draftMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lastZoomBucketRef = useRef<number>(-1);
   const appliedThemeRef = useRef<string | null>(null);
+  const zoomStepRef = useRef<number>(0);
+  const lastWheelStepAtRef = useRef<number>(0);
 
   const [renderedRecords, setRenderedRecords] = useState<MarkerRecord[]>([]);
   const [mapReady, setMapReady] = useState(false);
   const [mapInitError, setMapInitError] = useState<string | null>(null);
+  const primaryCity = getPrimaryCity();
+  const minZoom = primaryCity.minZoom ?? 10.8;
+  const maxZoom = primaryCity.maxZoom ?? 17.8;
+  const zoomStepSize = (maxZoom - minZoom) / ZOOM_STEPS;
+  const initialStep = Math.min(
+    ZOOM_STEPS,
+    Math.max(0, Math.round((primaryCity.defaultZoom - minZoom) / zoomStepSize))
+  );
+  const [zoomStep, setZoomStep] = useState<number>(initialStep);
 
   const theme = useAppStore((s) => s.theme);
   const setViewport = useAppStore((s) => s.setViewport);
@@ -133,6 +148,23 @@ export function CommunityMap({
 
   syncClustersRef.current = syncClusters;
 
+  const zoomToStep = useCallback(
+    (nextStep: number, around?: maplibregl.LngLatLike) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const clampedStep = Math.min(ZOOM_STEPS, Math.max(0, nextStep));
+      zoomStepRef.current = clampedStep;
+      setZoomStep(clampedStep);
+      const targetZoom = Number((minZoom + clampedStep * zoomStepSize).toFixed(4));
+      map.easeTo({
+        zoom: targetZoom,
+        ...(around ? { around } : {}),
+        duration: 220,
+      });
+    },
+    [minZoom, zoomStepSize]
+  );
+
   // Initialize MapLibre GL JS instance once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -141,18 +173,44 @@ export function CommunityMap({
     const initialViewport = useAppStore.getState().viewport;
     appliedThemeRef.current = initialTheme;
 
+    const activeCity = getPrimaryCity();
+    const lockedBounds = activeCity.bounds;
+    const cityMinZoom = activeCity.minZoom ?? 10.8;
+    const cityMaxZoom = activeCity.maxZoom ?? 17.8;
+    const stepSize = (cityMaxZoom - cityMinZoom) / ZOOM_STEPS;
+    const startStep = Math.min(
+      ZOOM_STEPS,
+      Math.max(0, Math.round((activeCity.defaultZoom - cityMinZoom) / stepSize))
+    );
+    zoomStepRef.current = startStep;
+    const initialZoom = Number((cityMinZoom + startStep * stepSize).toFixed(4));
+    const isOutsideBounds =
+      lockedBounds &&
+      (initialViewport.lng < lockedBounds[0][0] ||
+        initialViewport.lng > lockedBounds[1][0] ||
+        initialViewport.lat < lockedBounds[0][1] ||
+        initialViewport.lat > lockedBounds[1][1]);
+    const initialCenter: [number, number] = isOutsideBounds
+      ? [activeCity.center.lng, activeCity.center.lat]
+      : [initialViewport.lng, initialViewport.lat];
+
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
         style: createCustomMapStyle(initialTheme),
-        center: [initialViewport.lng, initialViewport.lat],
-        zoom: initialViewport.zoom,
-        minZoom: 1.8,
-        maxZoom: 18,
+        center: initialCenter,
+        zoom: initialZoom,
+        minZoom: cityMinZoom,
+        maxZoom: cityMaxZoom,
+        ...(lockedBounds ? { maxBounds: lockedBounds } : {}),
         attributionControl: false,
+        scrollZoom: false,
+        dragPan: true,
+        boxZoom: false,
         pitchWithRotate: false,
         dragRotate: false,
+        touchPitch: false,
       });
     } catch (err) {
       const message =
@@ -162,15 +220,21 @@ export function CommunityMap({
       return;
     }
 
-    map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
-      'bottom-left'
-    );
+    const syncZoomStep = (zoomValue: number) => {
+      const nearest = Math.min(
+        ZOOM_STEPS,
+        Math.max(0, Math.round((zoomValue - cityMinZoom) / stepSize))
+      );
+      zoomStepRef.current = nearest;
+      setZoomStep(nearest);
+    };
 
     map.on('load', () => {
       setMapReady(true);
       map.resize();
-      lastZoomBucketRef.current = Math.floor(map.getZoom());
+      const z = map.getZoom();
+      syncZoomStep(z);
+      lastZoomBucketRef.current = Math.floor(z);
       syncClustersRef.current();
     });
 
@@ -191,7 +255,8 @@ export function CommunityMap({
     });
 
     map.on('zoom', () => {
-      const bucket = Math.floor(map.getZoom());
+      const z = map.getZoom();
+      const bucket = Math.floor(z);
       if (bucket !== lastZoomBucketRef.current) {
         lastZoomBucketRef.current = bucket;
         syncClustersRef.current();
@@ -200,12 +265,14 @@ export function CommunityMap({
 
     map.on('moveend', () => {
       const center = map.getCenter();
+      const z = map.getZoom();
+      syncZoomStep(z);
       setViewport({
         lng: Number(center.lng.toFixed(5)),
         lat: Number(center.lat.toFixed(5)),
-        zoom: Number(map.getZoom().toFixed(2)),
+        zoom: Number(z.toFixed(2)),
       });
-      lastZoomBucketRef.current = Math.floor(map.getZoom());
+      lastZoomBucketRef.current = Math.floor(z);
       syncClustersRef.current();
     });
 
@@ -246,7 +313,47 @@ export function CommunityMap({
     map.setStyle(createCustomMapStyle(theme));
   }, [theme]);
 
-  // Execute smooth flyTo requests (City Selector, Search Jump, Profile Create)
+  // Discrete 7-step mouse-wheel zoom (~14.3% / ~15% per scroll roll)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (Math.abs(event.deltaY) < 4) return;
+
+      const now = Date.now();
+      if (now - lastWheelStepAtRef.current < WHEEL_STEP_COOLDOWN_MS) {
+        return;
+      }
+
+      const direction = event.deltaY < 0 ? 1 : -1;
+      const nextStep = Math.min(
+        ZOOM_STEPS,
+        Math.max(0, zoomStepRef.current + direction)
+      );
+      if (nextStep === zoomStepRef.current) return;
+
+      lastWheelStepAtRef.current = now;
+
+      const map = mapRef.current;
+      if (!map) return;
+      const rect = container.getBoundingClientRect();
+      const around =
+        rect.width > 0 && rect.height > 0 && typeof map.unproject === 'function'
+          ? map.unproject([event.clientX - rect.left, event.clientY - rect.top])
+          : undefined;
+
+      zoomToStep(nextStep, around);
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, [zoomToStep]);
+
+  // Execute smooth flyTo requests (Search Jump, Profile Create)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyToTarget) return;
@@ -369,6 +476,22 @@ export function CommunityMap({
     [clusterIndex]
   );
 
+  const handleZoomIn = useCallback(() => {
+    zoomToStep(zoomStepRef.current + 1);
+  }, [zoomToStep]);
+
+  const handleZoomOut = useCallback(() => {
+    zoomToStep(zoomStepRef.current - 1);
+  }, [zoomToStep]);
+
+  const drawerOpen = drawerView.type !== 'closed';
+  const zoomRightOffset =
+    drawerOpen && isDesktop
+      ? 'right-[440px]'
+      : drawerOpen && isTablet
+        ? 'right-[500px]'
+        : 'right-5';
+
   const showEmptyState = !isLoading && freelancers.length === 0;
 
   return (
@@ -435,6 +558,35 @@ export function CommunityMap({
               No freelancers found.
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Zoom in / Zoom out controls */}
+      {!mapInitError && (
+        <div
+          className={`absolute bottom-5 z-10 flex flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-sm transition-[right] duration-200 dark:border-brand-border-dark dark:bg-brand-dark-surface ${zoomRightOffset}`}
+          role="group"
+          aria-label="Map zoom controls"
+        >
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            disabled={zoomStep >= ZOOM_STEPS}
+            aria-label="Zoom in"
+            className="flex h-10 w-10 items-center justify-center text-brand-primary transition-colors hover:bg-brand-surface focus:outline-none focus-visible:bg-brand-surface disabled:cursor-not-allowed disabled:opacity-35 dark:text-white dark:hover:bg-brand-dark-bg dark:focus-visible:bg-brand-dark-bg"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2} />
+          </button>
+          <div className="h-px w-full bg-brand-border dark:bg-brand-border-dark" />
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            disabled={zoomStep <= 0}
+            aria-label="Zoom out"
+            className="flex h-10 w-10 items-center justify-center text-brand-primary transition-colors hover:bg-brand-surface focus:outline-none focus-visible:bg-brand-surface disabled:cursor-not-allowed disabled:opacity-35 dark:text-white dark:hover:bg-brand-dark-bg dark:focus-visible:bg-brand-dark-bg"
+          >
+            <Minus className="h-4 w-4" strokeWidth={2} />
+          </button>
         </div>
       )}
 

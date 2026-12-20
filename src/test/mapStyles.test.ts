@@ -68,7 +68,7 @@ describe('createCustomMapStyle', () => {
     });
   });
 
-  it('excludes POI, transit, aerodrome, and highway shield layers', () => {
+  it('includes street, area, park, water, and landmark labels while excluding aeroway and housenumber layers', () => {
     const light = createCustomMapStyle('light');
     const sourceLayers = new Set(
       light.layers
@@ -76,10 +76,13 @@ describe('createCustomMapStyle', () => {
         .filter(Boolean)
     );
 
-    expect(sourceLayers.has('poi')).toBe(false);
+    expect(sourceLayers.has('place')).toBe(true);
+    expect(sourceLayers.has('transportation_name')).toBe(true);
+    expect(sourceLayers.has('park')).toBe(true);
+    expect(sourceLayers.has('water_name')).toBe(true);
+    expect(sourceLayers.has('poi')).toBe(true);
     expect(sourceLayers.has('aerodrome_label')).toBe(false);
     expect(sourceLayers.has('aeroway')).toBe(false);
-    expect(sourceLayers.has('transportation_name')).toBe(false);
     expect(sourceLayers.has('housenumber')).toBe(false);
     expect(sourceLayers.has('mountain_peak')).toBe(false);
   });

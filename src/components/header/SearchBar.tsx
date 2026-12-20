@@ -120,7 +120,7 @@ export function SearchBar({
   };
 
   return (
-    <div ref={wrapperRef} className="relative flex-1 min-w-0 max-w-md">
+    <div ref={wrapperRef} className="pointer-events-auto relative flex-1 min-w-0 max-w-md">
       <form onSubmit={handleSubmit} role="search" className="relative flex items-center">
         <Search
           className="pointer-events-none absolute left-3 h-4 w-4 text-gray-400 dark:text-zinc-500"

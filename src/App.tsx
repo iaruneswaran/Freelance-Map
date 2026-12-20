@@ -16,12 +16,12 @@ import { DrawerShell } from '@/components/drawer/DrawerShell';
 import { ProfileDrawer } from '@/components/drawer/ProfileDrawer';
 import { AuthDrawer } from '@/components/drawer/AuthDrawer';
 import { ProfileEditorDrawer } from '@/components/drawer/ProfileEditorDrawer';
-import { getCityBySlug } from '@/data/cities';
+import { getCityBySlug, isCityActive } from '@/data/cities';
 import { useCitiesQuery, useFreelancersQuery } from '@/hooks/useFreelancers';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { filterFreelancers } from '@/services/freelancerService';
-import { useAppStore, WORLD_VIEWPORT } from '@/store/useAppStore';
-import type { City, Freelancer, UserSession } from '@/types/domain';
+import { useAppStore } from '@/store/useAppStore';
+import type { Freelancer, UserSession } from '@/types/domain';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,9 +43,14 @@ function MapPlatformShell() {
   const isMobile = useMediaQuery('(max-width: 767px)');
   const handledRouteRef = useRef<string>('');
 
-  const { data: allFreelancers = [], isLoading: isLoadingFreelancers } =
+  const { data: rawFreelancers = [], isLoading: isLoadingFreelancers } =
     useFreelancersQuery();
   const { data: cities = [] } = useCitiesQuery();
+
+  const allFreelancers = useMemo(
+    () => rawFreelancers.filter((f) => isCityActive(f.cityId)),
+    [rawFreelancers]
+  );
 
   const searchQuery = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
@@ -104,7 +109,7 @@ function MapPlatformShell() {
 
     if (citySlug) {
       const matchedCity = getCityBySlug(citySlug);
-      if (matchedCity) {
+      if (matchedCity && isCityActive(matchedCity.id)) {
         handledRouteRef.current = pathKey;
         setSelectedCityId(matchedCity.id);
         closeDrawer();
@@ -155,22 +160,6 @@ function MapPlatformShell() {
     closeDrawer();
     navigate('/');
   }, [setSearchQuery, clearFilters, closeDrawer, navigate]);
-
-  const handleSelectCity = useCallback(
-    (city: City | null) => {
-      closeDrawer();
-      if (city) {
-        setSelectedCityId(city.id);
-        requestFlyTo(city.center.lng, city.center.lat, city.defaultZoom);
-        navigate(`/city/${city.slug}`);
-      } else {
-        setSelectedCityId(null);
-        requestFlyTo(WORLD_VIEWPORT.lng, WORLD_VIEWPORT.lat, WORLD_VIEWPORT.zoom);
-        navigate('/');
-      }
-    },
-    [closeDrawer, setSelectedCityId, requestFlyTo, navigate]
-  );
 
   const handleOpenProfile = useCallback(
     (freelancer: Freelancer) => {
@@ -309,15 +298,13 @@ function MapPlatformShell() {
         : 'Freelancer profile editor';
 
   return (
-    <div className="flex h-screen h-dvh w-full flex-col overflow-hidden bg-white text-brand-primary dark:bg-brand-dark-bg dark:text-white">
-      {/* Section 1: Sticky 72px Header */}
+    <div className="relative flex h-screen h-dvh w-full flex-col overflow-hidden bg-white text-brand-primary dark:bg-brand-dark-bg dark:text-white">
+      {/* Section 1: Floating Transparent 72px Header */}
       <Header
-        cities={cities}
         allFreelancers={allFreelancers}
         filteredFreelancers={filteredFreelancers}
         ownFreelancer={ownFreelancer}
         onLogoClick={handleLogoClick}
-        onSelectCity={handleSelectCity}
         onJumpToMatch={handleJumpToMatch}
         onOpenAuth={handleOpenAuth}
         onOpenEditor={handleOpenEditor}

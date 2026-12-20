@@ -5,7 +5,6 @@ import { Header } from '@/components/header/Header';
 import { ProfileDrawer } from '@/components/drawer/ProfileDrawer';
 import { AuthDrawer } from '@/components/drawer/AuthDrawer';
 import { ProfileEditorDrawer } from '@/components/drawer/ProfileEditorDrawer';
-import { CITIES } from '@/data/cities';
 import { SEED_FREELANCERS } from '@/data/freelancers';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -17,14 +16,12 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe('Freelancer Community Map UI components', () => {
-  it('renders Header with Logo, Search + Filters, City Selector, Theme Toggle, and Login', () => {
+  it('renders Header with Logo, Search + Filters, Theme Toggle, and Login', () => {
     renderWithQuery(
       <Header
-        cities={CITIES}
         allFreelancers={SEED_FREELANCERS}
         filteredFreelancers={SEED_FREELANCERS}
         onLogoClick={vi.fn()}
-        onSelectCity={vi.fn()}
         onJumpToMatch={vi.fn()}
         onOpenAuth={vi.fn()}
         onOpenEditor={vi.fn()}
@@ -37,7 +34,7 @@ describe('Freelancer Community Map UI components', () => {
     expect(
       screen.getByPlaceholderText('Search name, skill, role, company, city...')
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Select city')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Select city')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Switch to (dark|light) mode/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
 

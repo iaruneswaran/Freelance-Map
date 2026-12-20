@@ -79,6 +79,9 @@ export interface City {
   countryCode: string;
   center: Coordinates;
   defaultZoom: number;
+  minZoom?: number;
+  maxZoom?: number;
+  bounds?: [[number, number], [number, number]];
   timezone: string;
 }
 
